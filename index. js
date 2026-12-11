@@ -1,0 +1,53 @@
+import express from "express";
+import { createClient } from "@supabase/supabase-js";
+
+const app = express();
+app.use(express.json());
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+app.get("/", (req, res) => {
+  res.json({ message: "LAWAI API is running" });
+});
+
+app.post("/api/activate", async (req, res) => {
+  const { license_key } = req.body;
+
+  if (!license_key) {
+    return res.status(400).json({ success: false });
+  }
+
+  const { data, error } = await supabase
+    .from("activation_keys")
+    .select("*")
+    .eq("license_key", license_key)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (error || !data) {
+    return res.status(403).json({
+      success: false,
+      message: "Invalid activation key"
+    });
+  }
+
+  if (data.expires_at && new Date(data.expires_at) <= new Date()) {
+    return res.status(403).json({
+      success: false,
+      message: "Key expired"
+    });
+  }
+
+  res.json({
+    success: true,
+    message: "LAWAI activation successful"
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, "0.0.0.0", () => {
+  console.log("LAWAI API started");
+});
